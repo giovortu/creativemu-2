@@ -69,12 +69,12 @@ struct
 
 } MenuItems[MENU_ITEMS] =
     {
-        "LOAD ROM", LoadRom,
-        "-----------", NULL,
-        "SAVE STATE", SaveState,
-        "LOAD STATE", LoadState,
-        "-----------", NULL,
-        "SNAPSHOT", Snapshot};
+        {"LOAD ROM", LoadRom},
+        {"-----------", NULL},
+        {"SAVE STATE", SaveState},
+        {"LOAD STATE", LoadState},
+        {"-----------", NULL},
+        {"SNAPSHOT", Snapshot}};
 
 //******************************************************
 // Inizializzazione del Menu
@@ -284,7 +284,7 @@ void Snapshot(void)
     return;
   }
 
-  sprintf(name, "snapshots/shot_%d.bmp", time(NULL));
+  snprintf(name, sizeof(name), "snapshots/shot_%lld.bmp", static_cast<long long>(time(NULL)));
 
   SDL_SetPaletteColors(CvScreen->format->palette, SDL_CvPal, 0, 16);
 
@@ -294,7 +294,7 @@ void Snapshot(void)
 
 void LoadRom(void)
 {
-  char roms[256][256];
+  char roms[256][260];
   int romCount = 0;
   int selected = 0;
   int scrollOffset = 0;
@@ -302,14 +302,13 @@ void LoadRom(void)
   bool inputCancel = false;
 
   // Get executable path to resolve root directory
-  char exePath[1024];
-  char rootDir[1024];
+  char exePath[1024] = {0};
+  char rootDir[1024] = ".";
   #ifdef WINDOWS
     GetModuleFileName(NULL, exePath, sizeof(exePath));
   #else
     ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
     if (len != -1) exePath[len] = '\0';
-    else strcpy(rootDir, ".");
   #endif
 
   if (strlen(exePath) > 0) {
@@ -319,29 +318,26 @@ void LoadRom(void)
     #endif
 
     if (lastSlash) {
-      strncpy(rootDir, exePath, lastSlash - exePath);
-      rootDir[lastSlash - exePath] = '\0';
-    } else {
-      strcpy(rootDir, ".");
+      size_t dirLen = static_cast<size_t>(lastSlash - exePath);
+      if (dirLen >= sizeof(rootDir)) dirLen = sizeof(rootDir) - 1;
+      strncpy(rootDir, exePath, dirLen);
+      rootDir[dirLen] = '\0';
     }
-  } else {
-    strcpy(rootDir, ".");
   }
 
-  char romsFolderPath[1024];
-  sprintf(romsFolderPath, "%s/roms", rootDir);
+  char romsFolderPath[1040];
+  snprintf(romsFolderPath, sizeof(romsFolderPath), "%s/roms", rootDir);
   printf("Searching for ROMs in: %s\n", romsFolderPath);
 
   // Scan roms folder
   #ifdef WINDOWS
     struct _finddata_t c_file;
-    char searchPath[1024];
-    sprintf(searchPath, "%s/*.rom", romsFolderPath);
+    char searchPath[1060];
+    snprintf(searchPath, sizeof(searchPath), "%s/*.rom", romsFolderPath);
     intptr_t hFile = _findfirst(searchPath, &c_file);
     if (hFile != -1) {
       do {
-        strncpy(roms[romCount], c_file.name, 255);
-        roms[romCount][255] = '\0';
+        snprintf(roms[romCount], sizeof(roms[romCount]), "%s", c_file.name);
         romCount++;
         if (romCount >= 256) break;
       } while (_findnext(hFile, &c_file) == 0);
@@ -357,8 +353,7 @@ void LoadRom(void)
       while ((ent = readdir(dir)) != NULL && romCount < 256) {
         printf("  Checking file: %s\n", ent->d_name);
         if (strstr(ent->d_name, ".rom") || strstr(ent->d_name, ".bin")) {
-          strncpy(roms[romCount], ent->d_name, 255);
-          roms[romCount][255] = '\0';
+          snprintf(roms[romCount], sizeof(roms[romCount]), "%s", ent->d_name);
           romCount++;
         }
       }
@@ -380,8 +375,8 @@ void LoadRom(void)
     SDL_FillRect(WindowSurface, &outerRect, SDL_MapRGB(WindowSurface->format, 255, 0, 0));
     SDL_FillRect(WindowSurface, &innerRect, SDL_MapRGB(WindowSurface->format, 63, 0, 0));
     
-    char errorMsg[256];
-    sprintf(errorMsg, "NO ROMS FOUND in %s", romsFolderPath);
+    char errorMsg[1080];
+    snprintf(errorMsg, sizeof(errorMsg), "NO ROMS FOUND in %s", romsFolderPath);
     drawString(WindowSurface, font, 20, 98, "%s", errorMsg);
     drawString(WindowSurface, font, 20, 118, "Check folder...");
     PresentScreen();
@@ -475,11 +470,14 @@ void LoadRom(void)
 
   if (inputDone && !done)
   {
-    char fullPath[1024];
-    sprintf(fullPath, "%s/roms/%s", rootDir, roms[selected]);
+    char fullPath[1300];
+    snprintf(fullPath, sizeof(fullPath), "%s/roms/%s", rootDir, roms[selected]);
 
-    strcpy(RomName, fullPath);
-    if (createCvMemory(cvMemory, BiosName, RomName))
+    size_t copyLen = strlen(fullPath);
+    if (copyLen >= sizeof(RomName)) copyLen = sizeof(RomName) - 1;
+    memcpy(RomName, fullPath, copyLen);
+    RomName[copyLen] = '\0';
+    if (createCvMemory(cvMemory, BiosName, fullPath))
     {
       reset6502();
     }

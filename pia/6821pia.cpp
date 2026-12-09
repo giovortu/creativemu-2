@@ -621,6 +621,7 @@ void pia_set_input_cb2(int which, int data)
 
 data8_t RdPiaPortA(offs_t A)
 {
+ (void)A;
  // Used for tape input (Basic) - bits 4-7 for Tape In/Out
  // Not implemented: return inactive state
  return 0;
@@ -634,6 +635,7 @@ data8_t RdPiaPortA(offs_t A)
 
 data8_t RdPiaPortB(offs_t B)
 {
+ (void)B;
  // Keyboard/joystick read - all bits high means no key pressed
  
  switch (KeyOrJoy)
@@ -667,6 +669,7 @@ data8_t RdPiaPortB(offs_t B)
 
 void WrPiaPortA(offs_t A , data8_t Value)
 {
+ (void)A;
  // Output: bits 0-3 select keyboard half or joystick
  //         bits 5-7 = Tape (Pa6 = motor On/Off; Pa7 = Tape Data I/O) - not implemented
 
@@ -691,6 +694,7 @@ void WrPiaPortA(offs_t A , data8_t Value)
 
 void WrPiaPortB(offs_t B , data8_t Value)
 {
+ (void)B;
  // La porta in output invia i dati al chip audio
 	SDL_LockAudio();
   sn76496Write(0,Value);
@@ -708,6 +712,7 @@ void WrPiaPortB(offs_t B , data8_t Value)
 
 void WrPiaCb2(offs_t Cb2 , data8_t Value)
 {
+ (void)Cb2;
  // CB2 gates the SN76496: high = enabled, low = disabled
  audio_enabled = (Value != 0);
 }
@@ -719,6 +724,7 @@ void WrPiaCb2(offs_t Cb2 , data8_t Value)
 // Segnale di controllo in input dalla CB1 (Dall'audio)
 data8_t RdPiaCb1(offs_t Cb1)
 {
+ (void)Cb1;
  // Qui deve andare il ciclo audio che restituisce 1 quando � pronto
  
 
@@ -729,6 +735,7 @@ data8_t RdPiaCb1(offs_t Cb1)
 
 data8_t RdPiaCb2(offs_t Cb1)
 {
+ (void)Cb1;
 
 
  return 0xff;

@@ -25,7 +25,7 @@ extern SDL_Color SDL_CvPal[16],SDL_CvPalBw[16];
 extern Uint32 color;
 extern void RenderScreen(void);
 extern SDLFont *initFont(float r, float g, float b, float a);
-extern void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, char *str,...);
+extern void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, const char *str,...);
 extern SDL_Event event;
 
 

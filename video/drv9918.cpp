@@ -25,11 +25,11 @@ static void RefreshBorder(tms9918 *VDP);
 /** This function is called from RefreshLine#() to refresh  **/
 /** the screen border.                                      **/
 /*************************************************************/
-void RefreshBorder(register tms9918 *VDP)
+void RefreshBorder(tms9918 *VDP)
 {
-  register pixel *P,BC;
-  register int J,N;
-  register byte Y;
+  pixel *P,BC;
+  int J,N;
+  byte Y;
 
   /* Border color */
   BC=VDP->BGColor;
@@ -62,12 +62,12 @@ void RefreshBorder(register tms9918 *VDP)
 /** This function is called from RefreshLine#() to refresh  **/
 /** sprites.                                                **/
 /*************************************************************/
-void RefreshSprites(register tms9918 *VDP)
+void RefreshSprites(tms9918 *VDP)
 {
-  register byte Y,H,*PT,*AT;
-  register pixel *P,*T,C;
-  register int L,K;
-  register unsigned int M;
+  byte Y,H,*PT,*AT;
+  pixel *P,*T,C;
+  int L,K;
+  unsigned int M;
 
   Y=VDP->Line;
   T=(pixel *)(VDP->XBuf)+VDP->UOffset;
@@ -147,10 +147,10 @@ void RefreshSprites(register tms9918 *VDP)
 /** Refresh line Y (0..191) of SCREEN0, including sprites   **/
 /** in this line.                                           **/
 /*************************************************************/
-void RefreshLine0(register tms9918 *VDP)
+void RefreshLine0(tms9918 *VDP)
 {
-  register byte *T,X,K,Offset;
-  register pixel *P,FC,BC;
+  byte *T,X,K,Offset;
+  pixel *P,FC,BC;
 
   P=(pixel *)(VDP->XBuf)+VDP->UOffset+8;
   BC=VDP->BGColor;
@@ -185,16 +185,16 @@ void RefreshLine0(register tms9918 *VDP)
 /** Refresh line Y (0..191) of SCREEN1, including sprites   **/
 /** in this line.                                           **/
 /*************************************************************/
-void RefreshLine1(register tms9918 *VDP)
+void RefreshLine1(tms9918 *VDP)
 {
-  register byte *T,X,K,Offset;
-  register pixel *P,FC,BC;
+  byte *T,X,K,Offset;
+  pixel *P,FC,BC;
 
   P=(pixel *)(VDP->XBuf)+VDP->UOffset;
 
   if(!ScreenON(VDP))
   {
-    register int J;
+    int J;
     BC=VDP->BGColor;
     for(J=0;J<256;J++) *P++=BC;
   }
@@ -234,12 +234,12 @@ void RefreshLine1(register tms9918 *VDP)
 /** Refresh line Y (0..191) of SCREEN2, including sprites   **/
 /** in this line.                                           **/
 /*************************************************************/
-void RefreshLine2(register tms9918 *VDP)
+void RefreshLine2(tms9918 *VDP)
 {
-  register byte X,K,Offset;
-  register byte *T,*PGT,*CLT;
-  register pixel *P,FC,BC;
-  register int J;
+  byte X,K,Offset;
+  byte *T,*PGT,*CLT;
+  pixel *P,FC,BC;
+  int J;
 
   P=(pixel *)(VDP->XBuf)+VDP->UOffset;
 
@@ -287,17 +287,17 @@ void RefreshLine2(register tms9918 *VDP)
 /** Refresh line Y (0..191) of SCREEN3, including sprites   **/
 /** in this line.                                           **/
 /*************************************************************/
-void RefreshLine3(register tms9918 *VDP)
+void RefreshLine3(tms9918 *VDP)
 {
-  register byte *T,X,K,Offset;
-  register pixel *P;
+  byte *T,X,K,Offset;
+  pixel *P;
 
   P=(pixel *)(VDP->XBuf)+VDP->UOffset;
 
   if(!ScreenON(VDP))
   {
-    register pixel BC;
-    register int J;
+    pixel BC;
+    int J;
     BC=VDP->BGColor;
     for(J=0;J<256;J++) *P++=BC;
   }

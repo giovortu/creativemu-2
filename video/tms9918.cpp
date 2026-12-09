@@ -129,8 +129,6 @@ void Trash9918(tms9918 *VDP)
 /*************************************************************/
 void Write9918(tms9918 *VDP,byte R,byte V)
 {
-  register byte J;
-
   /* Store value into a register */
   VDP->R[R]=V;
 
@@ -181,7 +179,7 @@ void Write9918(tms9918 *VDP,byte R,byte V)
 /*************************************************************/
 byte Loop9918(tms9918 *VDP)
 {
-  register byte J;
+  byte J;
 
   /* If refreshing screen... */
   if(VDP->Line<192)
@@ -259,7 +257,7 @@ void WrCtrl9918(tms9918 *VDP,byte V)
 /*************************************************************/
 byte RdCtrl9918(tms9918 *VDP)
 {
-  register byte J;
+  byte J;
 
   J=VDP->Status;
   VDP->Status&=0x5F;
@@ -292,7 +290,7 @@ void WrData9918(tms9918 *VDP,byte V)
 /*************************************************************/
 byte RdData9918(tms9918 *VDP)
 {
-  register byte J;
+  byte J;
 
 /*
   J=VDP->DLatch;
@@ -309,8 +307,8 @@ byte RdData9918(tms9918 *VDP)
 /*************************************************************/
 byte CheckSprites(tms9918 *VDP)
 {
-  register int LS,LD;
-  register byte DH,DV,*PS,*PD,*T;
+  int LS,LD;
+  byte DH,DV,*PS,*PD,*T;
   byte I,J,N,*S,*D;
 
   /* Find first sprite to display */

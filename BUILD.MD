@@ -5,30 +5,40 @@ This guide provides instructions for building the CreatiVemu2 emulator on Linux 
 ## 🐧 Linux
 
 ### 1. Install Dependencies
-You need a C++ compiler, `make`, and the SDL2 development libraries.
+You need a C++ compiler, `cmake` (or `make`), and the SDL2 and zlib development libraries.
 
 **On Ubuntu/Debian:**
 ```bash
 sudo apt-get update
-sudo apt-get install build-essential libsdl2-dev
+sudo apt-get install build-essential cmake pkg-config libsdl2-dev zlib1g-dev
 ```
 
 **On Fedora:**
 ```bash
 sudo dnf groupinstall "Development Tools"
-sudo dnf install SDL2-devel
+sudo dnf install cmake pkgconf-pkg-config SDL2-devel zlib-devel
 ```
 
 **On Arch Linux:**
 ```bash
-sudo pacman -S base-devel sdl2
+sudo pacman -S base-devel cmake pkgconf sdl2 zlib
 ```
 
 ### 2. Build
-From the root directory of the project, simply run:
+
+**Using CMake (Recommended):**
+```bash
+cmake --preset linux-release
+cmake --build --preset linux-release
+```
+This outputs `./bin/CreatiVemu2` alongside `bin/bios` and `bin/roms`.
+
+**Using Make:**
+From the root directory of the project, run:
 ```bash
 make
 ```
+This outputs `./bin/cvemu2`.
 
 ### 3. Install (Optional)
 To install the binary to `/usr/local/bin`:
@@ -72,7 +82,8 @@ Once built, you can run the emulator by providing a ROM file:
 
 **Linux:**
 ```bash
-./bin/cvemu2 roms/tennis.rom
+cd bin
+./CreatiVemu2 roms/tennis.rom   # or ./cvemu2 if built with make
 ```
 
 **Windows:**

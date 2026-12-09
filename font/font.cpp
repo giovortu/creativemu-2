@@ -46,18 +46,13 @@
 #include "font.h"
 #include "fontdata.h"
 
-int *char2bin(int ch)
+void char2bin(int ch, int out[8])
 {
-
-  int *res = new int[8];
-
   for (int i = 8; i > 0; i--)
   {
-    res[i - 1] = (ch % 2) ? (int)0xff : (int)0x00;
+    out[i - 1] = (ch % 2) ? (int)0xff : (int)0x00;
     ch /= 2;
   }
-
-  return res;
 }
 
 // this function draws one part of an image to some other part of an other image
@@ -83,12 +78,10 @@ SDLFont *initFont(float r, float g, float b, float a)
 {
   // some variables
   SDLFont *tempFont;    // a temporary font
-  char tempString[100]; // temporary string
-  unsigned char tmp;    // temporary unsigned char
   int width;            // the width of the font
   int count = 0, count2 = 0;
   SDL_Surface *tempSurface; // temporary surface
-  int *st = new int[9];
+  int st[8];
   // set the size of a font from
 
   width = 256;
@@ -101,7 +94,7 @@ SDLFont *initFont(float r, float g, float b, float a)
 
   for (int i = 0; i < width * width / 8; i++)
   {
-    st = char2bin(fontdata[count2++]);
+    char2bin(fontdata[count2++], st);
 
     for (int k = 7; k >= 0; k--)
     {
@@ -112,8 +105,6 @@ SDLFont *initFont(float r, float g, float b, float a)
       count++;
     }
   }
-
-  delete st;
 
   // now let's create a SDL surface for the font
 
@@ -135,19 +126,20 @@ SDLFont *initFont(float r, float g, float b, float a)
 }
 
 // here we draw the string
-void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, char *str, ...)
+void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, const char *str, ...)
 {
   char string[1024]; // Temporary string
 
-  va_list ap;                // Pointer To List Of Arguments
-  va_start(ap, str);         // Parses The String For Variables
-  vsprintf(string, str, ap); // And Converts Symbols To Actual Numbers
-  va_end(ap);                // Results Are Stored In Text
+  va_list ap;                              // Pointer To List Of Arguments
+  va_start(ap, str);                       // Parses The String For Variables
+  vsnprintf(string, sizeof(string), str, ap); // And Converts Symbols To Actual Numbers
+  va_end(ap);                              // Results Are Stored In Text
 
   int len = strlen(string);     // Get the number of chars in the string
   int xx = 0;                   // This will hold the place where to draw the next char
   for (int i = 0; i < len; i++) // Loop through all the chars in the string
   {
+    unsigned char ch = static_cast<unsigned char>(string[i]);
     // This may look scary, but it's really not.
     // We only draw one character with this code.
     // At the next run of the loop we draw the next character.
@@ -167,7 +159,7 @@ void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, char *str, ...
         xx + x,
         y,
         // For the width of the to-be-drawn character we take it's real width + 2
-        font->widths[string[i]] + 2,
+        font->widths[ch] + 2,
         // And for the height we take the height of the character (height of the font/16)
         font->charWidth,
         // Now comes the tricky part
@@ -196,37 +188,38 @@ void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, char *str, ...
         // of the cell to the number we got before. And the only thing left to do is to
         // subtract half of the character's real width and we get the x position from where
         // to draw our character on the font map :)
-        (string[i] % 16 * font->charWidth) + ((font->charWidth / 2) - (font->widths[string[i]]) / 2),
+        (ch % 16 * font->charWidth) + ((font->charWidth / 2) - (font->widths[ch]) / 2),
         // To get the row of the character in the image, we divide the ascii value of
         // the character by 16 and get rid of all the numbers after the point (.)
         // (if we get the number 7.125257.., we remove the .125157... and end up with 7)
         // We then multiply the result with the height of one cell and voila - we get
         // the y position!
-        (((int)string[i] / 16) * font->charWidth));
+        (((int)ch / 16) * font->charWidth));
 
     // Now we increase the xx printed string width counter by the width of the
     // drawn character
-    xx += font->widths[string[i]];
+    xx += font->widths[ch];
   }
 }
 
 // This function returns the width of a string
-int stringWidth(SDLFont *font, char *str, ...)
+int stringWidth(SDLFont *font, const char *str, ...)
 {
   char string[1024]; // Temporary string
 
-  va_list ap;                // Pointer To List Of Arguments
-  va_start(ap, str);         // Parses The String For Variables
-  vsprintf(string, str, ap); // And Converts Symbols To Actual Numbers
-  va_end(ap);                // Results Are Stored In Text
+  va_list ap;                              // Pointer To List Of Arguments
+  va_start(ap, str);                       // Parses The String For Variables
+  vsnprintf(string, sizeof(string), str, ap); // And Converts Symbols To Actual Numbers
+  va_end(ap);                              // Results Are Stored In Text
 
   // Now we just count up the width of all the characters
   int xx = 0;
   int len = strlen(string);
   for (int i = 0; i < len; i++)
   {
+    unsigned char ch = static_cast<unsigned char>(string[i]);
     // Add their widths together
-    xx += font->widths[string[i]];
+    xx += font->widths[ch];
   }
 
   // and then return the sum

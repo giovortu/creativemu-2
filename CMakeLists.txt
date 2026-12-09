@@ -28,7 +28,11 @@ if(WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     endif()
 endif()
 
-project(CreatiVemu2 VERSION 0.5.3 LANGUAGES CXX RC)
+project(CreatiVemu2 VERSION 0.5.3 LANGUAGES CXX)
+
+if(WIN32)
+    enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,7 +42,17 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-find_package(SDL2 CONFIG REQUIRED)
+find_package(SDL2 CONFIG QUIET)
+if(TARGET SDL2::SDL2)
+    set(_creativemu_sdl2_target SDL2::SDL2)
+elseif(TARGET SDL2::SDL2-static)
+    set(_creativemu_sdl2_target SDL2::SDL2-static)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+    set(_creativemu_sdl2_target PkgConfig::SDL2)
+endif()
+
 find_package(ZLIB REQUIRED)
 
 set(CREATIVEMU_SOURCES
@@ -83,12 +97,25 @@ if(WIN32)
     endif()
 endif()
 
-target_link_libraries(CreatiVemu2 PRIVATE SDL2::SDL2 ZLIB::ZLIB)
+if(DEFINED SDL2_INCLUDE_DIRS)
+    foreach(_creativemu_inc IN LISTS SDL2_INCLUDE_DIRS)
+        if(NOT _creativemu_inc IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+            target_include_directories(CreatiVemu2 PRIVATE "${_creativemu_inc}")
+        endif()
+    endforeach()
+endif()
+
+target_link_libraries(CreatiVemu2 PRIVATE ${_creativemu_sdl2_target} ZLIB::ZLIB)
 
 # Place the built executable directly in the repository's "bin" folder
 # (which already holds bios/ and roms/ assets) instead of the default
 # build/<Config> layout, on every generator (single- and multi-config).
-set(CREATIVEMU_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+set(
+    CREATIVEMU_RUNTIME_DIR
+    "${CMAKE_CURRENT_SOURCE_DIR}/bin"
+    CACHE PATH
+    "Directory where the CreatiVemu2 binary and runtime assets are placed"
+)
 
 set_target_properties(
     CreatiVemu2

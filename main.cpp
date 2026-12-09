@@ -58,8 +58,7 @@ const double EMU_TEMPO_MULTIPLIER = 1.00;
 // 0.9 = 10% lower pitch
 const double EMU_PITCH_MULTIPLIER = 1.0;
 const int EMU_PSG_BASE_CLOCK = 3546667;
-const int EMU_HBLANK_CYCLES = 128;
-const int EMU_VBLANK_CYCLES = 40000 - (EMU_HBLANK_CYCLES * 192);
+[[maybe_unused]] const int EMU_HBLANK_CYCLES = 128;
 
 // ==========================================
 
@@ -375,6 +374,7 @@ void SetupScreen()
 //*******************************************
 void AudioCallback(void *udata, Uint8 *stream, int len)
 {
+  (void)udata;
   int channels = (audio_output_channels > 0) ? audio_output_channels : 1;
   int frames = len / (sizeof(int16_t) * channels);
   int16_t *out = reinterpret_cast<int16_t *>(stream);

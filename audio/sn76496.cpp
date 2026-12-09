@@ -148,7 +148,6 @@ void sn76496Update(int chip, int16_t *buffer, int length)
 
   while (length > 0) {
     int vol[4];
-    unsigned int out;
     int left;
 
     /* vol[] keeps track of how long each square wave stays */
@@ -236,6 +235,7 @@ static void sn76496_set_clock(int chip, int clock)
 
 static void sn76496_set_gain(int chip, int gain)
 {
+  (void)gain;
   struct sn76496 *R = &sn[chip];
   int i;
   double out;
@@ -255,7 +255,6 @@ int sn76496Init(int chip, int clock, int gain, int sample_rate)
 {
   int i;
   struct sn76496 *R = &sn[chip];
-  char name[40];
 
   R->SampleRate = sample_rate;
   sn76496_set_clock(chip, clock);

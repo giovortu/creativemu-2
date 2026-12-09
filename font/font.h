@@ -39,10 +39,10 @@ inline SDLFont *initFont(float r, float g, float b) { return initFont(r,g,b,1); 
 inline SDLFont *initFont( void ) { return initFont(1,1,1,1); }
 
 // This function draws a string
-void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, char *str,...);
+void drawString(SDL_Surface *screen, SDLFont *font, int x, int y, const char *str,...);
 
 // This function returns the width of a string
-int stringWidth(SDLFont *font, char *str,...);
+int stringWidth(SDLFont *font, const char *str,...);
 
 // This function destroys the font
 void freeFont(SDLFont *font);

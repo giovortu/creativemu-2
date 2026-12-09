@@ -1,6 +1,13 @@
 *.o
 *.zip
 bin/cvemu2
+bin/CreatiVemu2
 bin/CreatiVemu2.exe
+bin/snapshots/
 snapshots/*
 build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+vcpkg_installed/
