@@ -30,6 +30,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <algorithm>
+#include <string>
+#include <vector>
 #ifdef WINDOWS
 #include <windows.h>
 #include <direct.h>
@@ -292,14 +295,164 @@ void Snapshot(void)
   SDL_SetPaletteColors(CvScreen->format->palette, SDL_CvPalBw, 0, 16);
 }
 
+namespace
+{
+
+struct RomBrowserEntry
+{
+  std::string name;
+  bool isDir;
+  bool isParent;
+};
+
+bool hasRomExtension(const std::string &name)
+{
+  if (name.size() < 4)
+    return false;
+  std::string ext = name.substr(name.size() - 4);
+  for (char &c : ext)
+    c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+  return (ext == ".rom" || ext == ".bin");
+}
+
+std::string toUpperString(const std::string &s)
+{
+  std::string out = s;
+  for (char &c : out)
+    c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+  return out;
+}
+
+bool caseInsensitiveLess(const std::string &a, const std::string &b)
+{
+  size_t len = (a.size() < b.size()) ? a.size() : b.size();
+  for (size_t i = 0; i < len; ++i)
+  {
+    int ca = tolower(static_cast<unsigned char>(a[i]));
+    int cb = tolower(static_cast<unsigned char>(b[i]));
+    if (ca != cb)
+      return ca < cb;
+  }
+  return a.size() < b.size();
+}
+
+std::string fitTextToWidth(SDLFont *f, const std::string &text, int maxPx, bool trimLeft = false)
+{
+  if (!f || stringWidth(f, "%s", text.c_str()) <= maxPx)
+    return text;
+
+  const std::string ellipsis = "..";
+  if (trimLeft)
+  {
+    for (size_t start = 1; start < text.size(); ++start)
+    {
+      std::string candidate = ellipsis + text.substr(start);
+      if (stringWidth(f, "%s", candidate.c_str()) <= maxPx)
+        return candidate;
+    }
+  }
+  else
+  {
+    for (size_t len = text.size(); len > 0; --len)
+    {
+      std::string candidate = text.substr(0, len - 1) + ellipsis;
+      if (stringWidth(f, "%s", candidate.c_str()) <= maxPx)
+        return candidate;
+    }
+  }
+  return ellipsis;
+}
+
+std::string buildDirPath(const std::string &romsRoot, const std::string &subDir)
+{
+  if (subDir.empty())
+    return romsRoot;
+  return romsRoot + "/" + subDir;
+}
+
+std::string parentSubDir(const std::string &subDir, std::string &exitedFolder)
+{
+  size_t slash = subDir.rfind('/');
+  if (slash == std::string::npos)
+  {
+    exitedFolder = subDir;
+    return "";
+  }
+  exitedFolder = subDir.substr(slash + 1);
+  return subDir.substr(0, slash);
+}
+
+bool scanRomDirectory(const std::string &romsRoot, const std::string &subDir, std::vector<RomBrowserEntry> &entries)
+{
+  entries.clear();
+  std::string currentPath = buildDirPath(romsRoot, subDir);
+
+  if (!subDir.empty())
+    entries.push_back({"..", true, true});
+
+  std::vector<RomBrowserEntry> found;
+
+#ifdef WINDOWS
+  struct _finddata_t c_file;
+  std::string searchPath = currentPath + "/*";
+  intptr_t hFile = _findfirst(searchPath.c_str(), &c_file);
+  if (hFile == -1)
+  {
+    if (errno != ENOENT)
+      return false;
+    return true;
+  }
+  do
+  {
+    std::string name(c_file.name);
+    if (name.empty() || name[0] == '.')
+      continue;
+    bool isDir = (c_file.attrib & _A_SUBDIR) != 0;
+    if (isDir || hasRomExtension(name))
+      found.push_back({name, isDir, false});
+  } while (_findnext(hFile, &c_file) == 0);
+  _findclose(hFile);
+#else
+  DIR *dir = opendir(currentPath.c_str());
+  if (dir == NULL)
+  {
+    printf("Error: Could not open directory %s: %s\n", currentPath.c_str(), strerror(errno));
+    return false;
+  }
+  struct dirent *ent;
+  while ((ent = readdir(dir)) != NULL)
+  {
+    std::string name(ent->d_name);
+    if (name.empty() || name[0] == '.')
+      continue;
+
+    std::string fullItemPath = currentPath + "/" + name;
+    struct stat st;
+    bool isDir = false;
+    if (stat(fullItemPath.c_str(), &st) == 0)
+      isDir = S_ISDIR(st.st_mode);
+
+    if (isDir || hasRomExtension(name))
+      found.push_back({name, isDir, false});
+  }
+  closedir(dir);
+#endif
+
+  std::sort(found.begin(), found.end(), [](const RomBrowserEntry &a, const RomBrowserEntry &b) {
+    if (a.isDir != b.isDir)
+      return a.isDir > b.isDir; // Directories first
+    return caseInsensitiveLess(a.name, b.name);
+  });
+
+  entries.insert(entries.end(), found.begin(), found.end());
+  return true;
+}
+
+} // namespace
+
 void LoadRom(void)
 {
-  char roms[256][260];
-  int romCount = 0;
-  int selected = 0;
-  int scrollOffset = 0;
-  bool inputDone = false;
-  bool inputCancel = false;
+  static std::string lastSubDir;
 
   // Get executable path to resolve root directory
   char exePath[1024] = {0};
@@ -325,59 +478,28 @@ void LoadRom(void)
     }
   }
 
-  char romsFolderPath[1040];
-  snprintf(romsFolderPath, sizeof(romsFolderPath), "%s/roms", rootDir);
-  printf("Searching for ROMs in: %s\n", romsFolderPath);
+  std::string romsRoot = std::string(rootDir) + "/roms";
+  std::string currentSubDir = lastSubDir;
+  std::vector<RomBrowserEntry> entries;
 
-  // Scan roms folder
-  #ifdef WINDOWS
-    struct _finddata_t c_file;
-    char searchPath[1060];
-    snprintf(searchPath, sizeof(searchPath), "%s/*.rom", romsFolderPath);
-    intptr_t hFile = _findfirst(searchPath, &c_file);
-    if (hFile != -1) {
-      do {
-        snprintf(roms[romCount], sizeof(roms[romCount]), "%s", c_file.name);
-        romCount++;
-        if (romCount >= 256) break;
-      } while (_findnext(hFile, &c_file) == 0);
-      _findclose(hFile);
-    }
-  #else
-    DIR *dir = opendir(romsFolderPath);
-    if (dir == NULL) {
-      printf("Error: Could not open directory %s: %s\n", romsFolderPath, strerror(errno));
-    } else {
-      struct dirent *ent;
-      printf("Scanning directory...\n");
-      while ((ent = readdir(dir)) != NULL && romCount < 256) {
-        printf("  Checking file: %s\n", ent->d_name);
-        if (strstr(ent->d_name, ".rom") || strstr(ent->d_name, ".bin")) {
-          snprintf(roms[romCount], sizeof(roms[romCount]), "%s", ent->d_name);
-          romCount++;
-        }
-      }
-      closedir(dir);
-    }
-  #endif
-
-  if (romCount > 0) {
-    printf("Found %d ROMs:\n", romCount);
-    for (int i = 0; i < romCount; i++) {
-      printf("  [%d] %s\n", i, roms[i]);
-    }
+  if (!scanRomDirectory(romsRoot, currentSubDir, entries))
+  {
+    currentSubDir.clear();
+    scanRomDirectory(romsRoot, currentSubDir, entries);
   }
 
-  if (romCount == 0) {
+  printf("Searching for ROMs in: %s\n", buildDirPath(romsRoot, currentSubDir).c_str());
+
+  if (entries.empty()) {
     SDL_UpperBlit(CvScreen, NULL, WindowSurface, &CvRect);
     SDL_Rect outerRect = { 10, 90, 300, 70 };
     SDL_Rect innerRect = { 12, 92, 296, 66 };
     SDL_FillRect(WindowSurface, &outerRect, SDL_MapRGB(WindowSurface->format, 255, 0, 0));
     SDL_FillRect(WindowSurface, &innerRect, SDL_MapRGB(WindowSurface->format, 63, 0, 0));
-    
+
     char errorMsg[1080];
-    snprintf(errorMsg, sizeof(errorMsg), "NO ROMS FOUND in %s", romsFolderPath);
-    drawString(WindowSurface, font, 20, 98, "%s", errorMsg);
+    snprintf(errorMsg, sizeof(errorMsg), "NO ROMS FOUND in %s", romsRoot.c_str());
+    drawString(WindowSurface, font, 20, 98, "%s", fitTextToWidth(font, errorMsg, 276).c_str());
     drawString(WindowSurface, font, 20, 118, "Check folder...");
     PresentScreen();
     bool keyPressed = false;
@@ -392,41 +514,80 @@ void LoadRom(void)
     return;
   }
 
-  SDL_StartTextInput();
-  int maxVisible = 10;
+  int selected = 0;
+  int scrollOffset = 0;
+  bool inputDone = false;
+  bool inputCancel = false;
+  std::string selectedRomPath;
+  const int maxVisible = 10;
+
+  auto navigateUp = [&]() {
+    if (currentSubDir.empty())
+      return;
+    std::string exitedFolder;
+    std::string nextSubDir = parentSubDir(currentSubDir, exitedFolder);
+    std::vector<RomBrowserEntry> nextEntries;
+    if (scanRomDirectory(romsRoot, nextSubDir, nextEntries))
+    {
+      currentSubDir = nextSubDir;
+      entries.swap(nextEntries);
+      selected = 0;
+      scrollOffset = 0;
+      for (int idx = 0; idx < static_cast<int>(entries.size()); ++idx)
+      {
+        if (entries[idx].isDir && !entries[idx].isParent && entries[idx].name == exitedFolder)
+        {
+          selected = idx;
+          if (selected >= maxVisible)
+            scrollOffset = selected - maxVisible + 1;
+          break;
+        }
+      }
+    }
+  };
+
+  auto enterDirectory = [&](const std::string &dirName) {
+    std::string nextSubDir = currentSubDir.empty() ? dirName : (currentSubDir + "/" + dirName);
+    std::vector<RomBrowserEntry> nextEntries;
+    if (scanRomDirectory(romsRoot, nextSubDir, nextEntries))
+    {
+      currentSubDir = nextSubDir;
+      entries.swap(nextEntries);
+      selected = 0;
+      scrollOffset = 0;
+    }
+  };
+
   while (!inputDone && !inputCancel && !done)
   {
     SDL_UpperBlit(CvScreen, NULL, WindowSurface, &CvRect);
-    
+
     SDL_Rect outerRect = { 10, 40, 300, 160 };
     SDL_Rect innerRect = { 12, 42, 296, 156 };
     SDL_FillRect(WindowSurface, &outerRect, SDL_MapRGB(WindowSurface->format, 255, 255, 255));
     SDL_FillRect(WindowSurface, &innerRect, SDL_MapRGB(WindowSurface->format, 0, 31, 63));
 
-    drawString(WindowSurface, font, 20, 50, "SELECT ROM:");
+    std::string header = currentSubDir.empty()
+                             ? "SELECT ROM:"
+                             : ("ROM: /" + toUpperString(currentSubDir));
+    header = fitTextToWidth(font, header, 276, !currentSubDir.empty());
+    drawString(WindowSurface, font, 20, 50, "%s", header.c_str());
 
-    for (int i = 0; i < maxVisible && (i + scrollOffset) < romCount; i++) {
+    int entryCount = static_cast<int>(entries.size());
+    for (int i = 0; i < maxVisible && (i + scrollOffset) < entryCount; i++) {
       int idx = i + scrollOffset;
-      char *filename = roms[idx];
-      
-      char *nameOnly = filename;
-      char *lastSlashLocal = strrchr(filename, '/');
-      if (lastSlashLocal) nameOnly = lastSlashLocal + 1;
-      
-      // Convert to uppercase for display
-      char upperName[256];
-      int j = 0;
-      while (nameOnly[j] && j < 255) {
-        upperName[j] = toupper((unsigned char)nameOnly[j]);
-        j++;
-      }
-      upperName[j] = '\0';
-      
+      const RomBrowserEntry &entry = entries[idx];
+
+      std::string displayName = entry.isDir
+                                    ? ("[" + toUpperString(entry.name) + "]")
+                                    : toUpperString(entry.name);
+      displayName = fitTextToWidth(font, displayName, 276);
+
       if (idx == selected) {
         SDL_Rect selRect = { 15, 70 + i * 12, 280, 11 };
         SDL_FillRect(WindowSurface, &selRect, SDL_MapRGB(WindowSurface->format, 0x7f, 0x7f, 0x3f));
       }
-      drawString(WindowSurface, font, 20, 70 + i * 12, "%s", upperName);
+      drawString(WindowSurface, font, 20, 70 + i * 12, "%s", displayName.c_str());
     }
 
     PresentScreen();
@@ -441,10 +602,40 @@ void LoadRom(void)
       }
       else if (ev.type == SDL_KEYDOWN)
       {
-        switch(ev.key.keysym.sym)
+        int count = static_cast<int>(entries.size());
+        switch (ev.key.keysym.sym)
         {
           case SDLK_RETURN:
-            inputDone = true;
+          case SDLK_KP_ENTER:
+            if (selected >= 0 && selected < count)
+            {
+              const RomBrowserEntry &entry = entries[selected];
+              if (entry.isParent)
+              {
+                navigateUp();
+              }
+              else if (entry.isDir)
+              {
+                enterDirectory(entry.name);
+              }
+              else
+              {
+                selectedRomPath = buildDirPath(romsRoot, currentSubDir) + "/" + entry.name;
+                lastSubDir = currentSubDir;
+                inputDone = true;
+              }
+            }
+            break;
+          case SDLK_RIGHT:
+            if (selected >= 0 && selected < count &&
+                entries[selected].isDir && !entries[selected].isParent)
+            {
+              enterDirectory(entries[selected].name);
+            }
+            break;
+          case SDLK_BACKSPACE:
+          case SDLK_LEFT:
+            navigateUp();
             break;
           case SDLK_ESCAPE:
             inputCancel = true;
@@ -452,13 +643,27 @@ void LoadRom(void)
           case SDLK_UP:
             if (selected > 0) {
               selected--;
-              if (selected < scrollOffset) scrollOffset--;
+              if (selected < scrollOffset) scrollOffset = selected;
             }
             break;
           case SDLK_DOWN:
-            if (selected < romCount - 1) {
+            if (selected < count - 1) {
               selected++;
-              if (selected >= scrollOffset + maxVisible) scrollOffset++;
+              if (selected >= scrollOffset + maxVisible) scrollOffset = selected - maxVisible + 1;
+            }
+            break;
+          case SDLK_PAGEUP:
+            if (selected > 0) {
+              selected -= maxVisible;
+              if (selected < 0) selected = 0;
+              if (selected < scrollOffset) scrollOffset = selected;
+            }
+            break;
+          case SDLK_PAGEDOWN:
+            if (selected < count - 1) {
+              selected += maxVisible;
+              if (selected >= count) selected = count - 1;
+              if (selected >= scrollOffset + maxVisible) scrollOffset = selected - maxVisible + 1;
             }
             break;
         }
@@ -466,18 +671,14 @@ void LoadRom(void)
     }
     SDL_Delay(16);
   }
-  SDL_StopTextInput();
 
   if (inputDone && !done)
   {
-    char fullPath[1300];
-    snprintf(fullPath, sizeof(fullPath), "%s/roms/%s", rootDir, roms[selected]);
-
-    size_t copyLen = strlen(fullPath);
+    size_t copyLen = selectedRomPath.size();
     if (copyLen >= sizeof(RomName)) copyLen = sizeof(RomName) - 1;
-    memcpy(RomName, fullPath, copyLen);
+    memcpy(RomName, selectedRomPath.c_str(), copyLen);
     RomName[copyLen] = '\0';
-    if (createCvMemory(cvMemory, BiosName, fullPath))
+    if (createCvMemory(cvMemory, BiosName, selectedRomPath.c_str()))
     {
       reset6502();
     }
